@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OCP 4.21.16 Core Payload Image Use-Case Analysis</title>
+<style>
+:root, [data-theme="dark"] {
+  --bg-primary: #1e1e1e;
+  --bg-secondary: #252526;
+  --bg-tertiary: #2d2d2d;
+  --bg-hover: #333333;
+  --text-primary: #cccccc;
+  --text-secondary: #999999;
+  --text-tertiary: #666666;
+  --stroke-primary: #444444;
+  --stroke-secondary: #333333;
+  --accent: #569cd6;
+  --accent-dim: rgba(86,156,214,0.15);
+  --success: #4ec9b0;
+  --success-dim: rgba(78,201,176,0.12);
+  --warning: #d7ba7d;
+  --warning-dim: rgba(215,186,125,0.12);
+  --danger: #f14c4c;
+  --info: #569cd6;
+  --info-dim: rgba(86,156,214,0.12);
+  --neutral-dim: rgba(204,204,204,0.06);
+  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  --radius: 6px;
+  --chart-text: #fff;
+  --chart-opacity: 0.85;
+}
+[data-theme="light"] {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f5f5f5;
+  --bg-tertiary: #e8e8e8;
+  --bg-hover: #e0e0e0;
+  --text-primary: #1e1e1e;
+  --text-secondary: #555555;
+  --text-tertiary: #888888;
+  --stroke-primary: #d0d0d0;
+  --stroke-secondary: #e0e0e0;
+  --accent: #0066b8;
+  --accent-dim: rgba(0,102,184,0.1);
+  --success: #1b8a5a;
+  --success-dim: rgba(27,138,90,0.1);
+  --warning: #9d6b1b;
+  --warning-dim: rgba(157,107,27,0.1);
+  --danger: #c72e2e;
+  --info: #0066b8;
+  --info-dim: rgba(0,102,184,0.1);
+  --neutral-dim: rgba(0,0,0,0.04);
+  --chart-text: #1e1e1e;
+  --chart-opacity: 0.75;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-family);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+h2 { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+h3 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.stack { display: flex; flex-direction: column; gap: 24px; }
+.stack-sm { display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.divider { height: 1px; background: var(--stroke-secondary); }
+.text-secondary { color: var(--text-secondary); }
+.text-small { font-size: 11px; }
+.text-italic { font-style: italic; }
+
+/* Stat */
+.stat { text-align: center; }
+.stat-value { font-size: 24px; font-weight: 600; line-height: 1.2; }
+.stat-label { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+.stat-value.warning { color: var(--warning); }
+.stat-value.success { color: var(--success); }
+.stat-value.info { color: var(--info); }
+
+/* Callout */
+.callout {
+  border: 1px solid;
+  border-radius: var(--radius);
+  padding: 12px 16px;
+}
+.callout.info { border-color: var(--info); background: var(--info-dim); }
+.callout.warning { border-color: var(--warning); background: var(--warning-dim); }
+.callout-title { font-weight: 600; margin-bottom: 4px; }
+.callout.info .callout-title { color: var(--info); }
+.callout.warning .callout-title { color: var(--warning); }
+
+/* Pill */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid var(--stroke-primary);
+  border-radius: 999px;
+  font-size: 12px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-primary);
+  transition: background 0.15s, border-color 0.15s;
+  user-select: none;
+  white-space: nowrap;
+}
+.pill:hover { background: var(--bg-hover); }
+.pill.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+.pill.success { background: var(--success-dim); border-color: var(--success); color: var(--success); }
+.pill-sm { font-size: 11px; padding: 1px 8px; border: none; }
+
+/* Card */
+.card {
+  border: 1px solid var(--stroke-primary);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--stroke-secondary);
+  min-height: 28px;
+}
+.card-header.collapsible { cursor: pointer; user-select: none; }
+.card-header.collapsible:hover { background: var(--bg-tertiary); }
+.card-header .chevron {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  transition: transform 0.15s;
+  color: var(--text-secondary);
+}
+.card-header .chevron.open { transform: rotate(90deg); }
+.card-header .trailing { color: var(--text-secondary); font-size: 11px; }
+.card-body { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.card-body.collapsed { display: none; }
+
+/* Table */
+.table-wrapper {
+  border: 1px solid var(--stroke-primary);
+  border-radius: var(--radius);
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.table th {
+  text-align: left;
+  padding: 6px 10px;
+  font-weight: 600;
+  font-size: 11px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--stroke-primary);
+  background: var(--bg-secondary);
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.table td {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--stroke-secondary);
+  white-space: nowrap;
+}
+.table tr:last-child td { border-bottom: none; }
+.table .align-right { text-align: right; }
+.table .align-center { text-align: center; }
+.table.striped tbody tr:nth-child(even) { background: var(--neutral-dim); }
+.table tr.tone-info { background: var(--info-dim) !important; }
+
+/* Charts */
+.chart-container { position: relative; }
+.donut-chart { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.donut-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: center; }
+.donut-legend-item {
+  display: flex; align-items: center; gap: 4px; font-size: 11px;
+  padding: 2px 6px; border-radius: 4px;
+  transition: background 0.15s, transform 0.15s;
+}
+.donut-legend-item.highlight { background: var(--neutral-dim); transform: scale(1.08); }
+.donut-legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.donut-slice { transition: transform 0.18s ease-out, opacity 0.15s; transform-origin: center; }
+.donut-slice.dimmed { opacity: 0.35; }
+
+.bar-chart-wrapper { position: relative; }
+.bar-chart-legend { display: flex; gap: 16px; justify-content: center; margin-top: 8px; }
+.bar-chart-legend-item { display: flex; align-items: center; gap: 4px; font-size: 11px; }
+.bar-chart-legend-swatch { width: 10px; height: 10px; border-radius: 2px; }
+.bar-hover-zone { fill: transparent; cursor: pointer; }
+.bar-group rect:not(.bar-hover-zone) { transition: opacity 0.15s; }
+.bar-group.dimmed rect:not(.bar-hover-zone) { opacity: 0.3; }
+
+/* Tooltip */
+.chart-tooltip {
+  position: absolute;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--stroke-primary);
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-size: 11px;
+  pointer-events: none;
+  z-index: 100;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.12s;
+  line-height: 1.6;
+}
+.chart-tooltip.visible { opacity: 1; }
+.chart-tooltip-label { font-weight: 600; margin-bottom: 2px; }
+.chart-tooltip-row { display: flex; align-items: center; gap: 6px; }
+.chart-tooltip-swatch { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+/* Theme picker */
+.theme-picker {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  gap: 2px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--stroke-primary);
+  border-radius: 999px;
+  padding: 3px;
+  z-index: 200;
+}
+.theme-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 14px;
+  transition: background 0.15s, color 0.15s;
+}
+.theme-btn:hover { background: var(--bg-hover); }
+.theme-btn.active { background: var(--accent-dim); color: var(--accent); }
+.theme-btn svg { width: 16px; height: 16px; fill: currentColor; }
+
+@media (max-width: 768px) {
+  .grid-4 { grid-template-columns: repeat(2, 1fr); }
+  .grid-3 { grid-template-columns: repeat(2, 1fr); }
+  .grid-2 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="theme-picker" id="theme-picker">
+  <button class="theme-btn" id="theme-light" onclick="setTheme('light')" title="Light theme">
+    <svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 100 10 5 5 0 000-10zm0-3a1 1 0 011 1v1a1 1 0 01-2 0V5a1 1 0 011-1zm0 16a1 1 0 011 1v1a1 1 0 01-2 0v-1a1 1 0 011-1zm9-8a1 1 0 010 2h-1a1 1 0 010-2h1zM5 12a1 1 0 010 2H4a1 1 0 010-2h1zm13.07-5.66a1 1 0 010 1.41l-.71.71a1 1 0 01-1.41-1.41l.7-.71a1 1 0 011.42 0zM7.05 16.95a1 1 0 010 1.41l-.7.71a1 1 0 01-1.42-1.42l.71-.7a1 1 0 011.41 0zm11.9 0a1 1 0 01-1.41 0l-.71-.7a1 1 0 011.41-1.42l.71.71a1 1 0 010 1.41zM7.05 7.05a1 1 0 01-1.41 0l-.71-.71A1 1 0 016.35 4.93l.7.71a1 1 0 010 1.41z"/></svg>
+  </button>
+  <button class="theme-btn" id="theme-system" onclick="setTheme('system')" title="System theme">
+    <svg viewBox="0 0 24 24"><path d="M4 5h16a2 2 0 012 2v10a2 2 0 01-2 2h-5l1 2H8l1-2H4a2 2 0 01-2-2V7a2 2 0 012-2zm0 2v10h16V7H4z"/></svg>
+  </button>
+  <button class="theme-btn" id="theme-dark" onclick="setTheme('dark')" title="Dark theme">
+    <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 01-4.4 2.26 5.4 5.4 0 01-3.14-9.8A9.06 9.06 0 0012 3z"/></svg>
+  </button>
+</div>
+<div class="stack" id="app"></div>
+
+<script>
+function getResolvedTheme(pref) {
+  if (pref === 'system') return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return pref;
+}
+function applyTheme(pref) {
+  const resolved = getResolvedTheme(pref);
+  document.documentElement.setAttribute('data-theme', resolved);
+  document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('theme-' + pref);
+  if (btn) btn.classList.add('active');
+}
+function setTheme(pref) {
+  localStorage.setItem('theme-pref', pref);
+  applyTheme(pref);
+  render();
+}
+(function initTheme() {
+  const pref = localStorage.getItem('theme-pref') || 'system';
+  applyTheme(pref);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() {
+    const p = localStorage.getItem('theme-pref') || 'system';
+    if (p === 'system') { applyTheme('system'); render(); }
+  });
+})();
+
+const TOTAL_IMAGES = 191;
+const TOTAL_GB = 35.5;
+const CHART_COLORS = ['#569cd6','#4ec9b0','#d7ba7d','#c586c0','#f14c4c','#9cdcfe','#ce9178','#608b4e','#b5cea8','#d4d4d4'];
+
+const categories = [
+  {name:"Core Platform",kind:"core",count:96,gb:19.21,pct:54.1,images:[{name:"rhel-coreos",mb:1374.1},{name:"machine-os-images",mb:1546.9},{name:"rhel-coreos-10",mb:921.6},{name:"rhel-coreos-extensions",mb:679.1},{name:"rhel-coreos-10-extensions",mb:661.1},{name:"ovn-kubernetes",mb:567.7},{name:"driver-toolkit",mb:560.3},{name:"multus-cni",mb:529.9},{name:"installer",mb:510.6},{name:"network-tools",mb:475.7},{name:"machine-config-operator",mb:347.4},{name:"machine-api-operator",mb:337.9},{name:"cloud-credential-operator",mb:337.3},{name:"operator-lifecycle-manager",mb:310.0},{name:"operator-framework-tools",mb:301.6},{name:"operator-registry",mb:298.6},{name:"container-networking-plugins",mb:256.8},{name:"hyperkube",mb:211.2},{name:"cluster-node-tuning-operator",mb:198.3},{name:"etcd",mb:133.4},{name:"cluster-etcd-operator",mb:185.1},{name:"cli",mb:176.2},{name:"multus-networkpolicy",mb:170.5},{name:"openshift-apiserver",mb:165.6},{name:"cluster-capi-operator",mb:164.1},{name:"cluster-kube-apiserver-operator",mb:154.9},{name:"cluster-storage-operator",mb:154.4},{name:"cluster-image-registry-operator",mb:148.2},{name:"prometheus",mb:148.6},{name:"networking-console-plugin",mb:147.7},{name:"openshift-controller-manager",mb:141.1},{name:"cluster-kube-controller-manager-operator",mb:138.5},{name:"cluster-config-operator",mb:132.5},{name:"cluster-kube-scheduler-operator",mb:137.2},{name:"olm-operator-controller",mb:151.2},{name:"cluster-olm-operator",mb:144.7},{name:"cluster-cloud-controller-manager-operator",mb:140.6},{name:"console",mb:139.9},{name:"service-ca-operator",mb:134.8},{name:"cluster-openshift-controller-manager-operator",mb:136.9},{name:"cluster-openshift-apiserver-operator",mb:136.5},{name:"cluster-control-plane-machine-set-operator",mb:130.7},{name:"cluster-kube-storage-version-migrator-operator",mb:132.0},{name:"oauth-apiserver",mb:133.2},{name:"thanos",mb:126.0},{name:"cluster-policy-controller",mb:123.4},{name:"console-operator",mb:125.9},{name:"cluster-version-operator",mb:122.9},{name:"cluster-authentication-operator",mb:126.9},{name:"route-controller-manager",mb:119.0},{name:"cluster-ingress-operator",mb:124.0},{name:"telemeter",mb:121.1},{name:"cluster-autoscaler",mb:118.6},{name:"cluster-network-operator",mb:173.9},{name:"docker-registry",mb:122.0},{name:"coredns",mb:122.1},{name:"cluster-csi-snapshot-controller-operator",mb:123.5},{name:"csi-external-provisioner",mb:116.0},{name:"csi-external-snapshotter",mb:114.2},{name:"csi-external-attacher",mb:114.0},{name:"csi-external-resizer",mb:114.1},{name:"csi-snapshot-controller",mb:114.1},{name:"oauth-proxy",mb:113.2},{name:"oauth-server",mb:117.7},{name:"kube-rbac-proxy",mb:108.0},{name:"prometheus-alertmanager",mb:111.2},{name:"monitoring-plugin",mb:101.9},{name:"csi-external-snapshot-metadata",mb:106.6},{name:"cluster-dns-operator",mb:110.4},{name:"cluster-machine-approver",mb:101.9},{name:"cluster-monitoring-operator",mb:114.2},{name:"haproxy-router",mb:104.2},{name:"cluster-bootstrap",mb:105.1},{name:"operator-marketplace",mb:99.4},{name:"kube-metrics-server",mb:99.8},{name:"kube-proxy",mb:102.4},{name:"cluster-autoscaler-operator",mb:102.3},{name:"cluster-config-api",mb:96.9},{name:"volume-data-source-validator",mb:96.6},{name:"kube-state-metrics",mb:96.0},{name:"kube-storage-version-migrator",mb:98.5},{name:"cluster-capi-controllers",mb:98.0},{name:"olm-catalogd",mb:98.3},{name:"multus-admission-controller",mb:96.8},{name:"prometheus-operator",mb:96.1},{name:"network-metrics-daemon",mb:96.2},{name:"prometheus-operator-admission-webhook",mb:92.1},{name:"prometheus-node-exporter",mb:92.5},{name:"prometheus-config-reloader",mb:91.8},{name:"csi-livenessprobe",mb:91.5},{name:"csi-node-driver-registrar",mb:91.4},{name:"openshift-state-metrics",mb:89.5},{name:"prom-label-proxy",mb:87.1},{name:"configmap-reloader",mb:81.5},{name:"cluster-update-keys",mb:77.8},{name:"pod",mb:77.8}]},
+  {name:"AWS",kind:"infra",count:8,gb:0.91,pct:2.6,images:[{name:"aws-machine-controllers",mb:146.5},{name:"aws-ebs-csi-driver-operator",mb:127.0},{name:"aws-cloud-controller-manager",mb:124.0},{name:"aws-karpenter-provider-aws",mb:123.8},{name:"aws-ebs-csi-driver",mb:114.5},{name:"aws-cluster-api-controllers",mb:114.3},{name:"aws-pod-identity-webhook",mb:97.1},{name:"aws-kms-encryption-provider",mb:84.4}]},
+  {name:"Azure",kind:"infra",count:11,gb:1.32,pct:3.7,images:[{name:"azure-file-csi-driver",mb:165.4},{name:"azure-machine-controllers",mb:142.1},{name:"azure-disk-csi-driver",mb:128.5},{name:"azure-disk-csi-driver-operator",mb:125.5},{name:"azure-file-csi-driver-operator",mb:125.5},{name:"azure-cloud-controller-manager",mb:122.3},{name:"azure-cloud-node-manager",mb:121.1},{name:"azure-service-operator",mb:119.8},{name:"azure-cluster-api-controllers",mb:106.5},{name:"azure-workload-identity-webhook",mb:103.1},{name:"azure-kms-encryption-provider",mb:92.1}]},
+  {name:"GCP",kind:"infra",count:6,gb:0.71,pct:2.0,images:[{name:"gcp-machine-controllers",mb:145.6},{name:"gcp-pd-csi-driver",mb:142.3},{name:"gcp-pd-csi-driver-operator",mb:124.0},{name:"gcp-cloud-controller-manager",mb:104.4},{name:"gcp-cluster-api-controllers",mb:106.1},{name:"gcp-workload-identity-federation-webhook",mb:101.3}]},
+  {name:"vSphere",kind:"infra",count:6,gb:0.66,pct:1.8,images:[{name:"vsphere-csi-driver-operator",mb:129.9},{name:"vsphere-problem-detector",mb:127.0},{name:"vsphere-csi-driver",mb:113.0},{name:"vsphere-cloud-controller-manager",mb:101.3},{name:"vsphere-csi-driver-syncer",mb:100.3},{name:"vsphere-cluster-api-controllers",mb:99.3}]},
+  {name:"OpenStack",kind:"infra",count:9,gb:1.04,pct:2.9,images:[{name:"openstack-cinder-csi-driver-operator",mb:125.9},{name:"csi-driver-manila-operator",mb:125.9},{name:"openstack-cinder-csi-driver",mb:127.9},{name:"openstack-machine-api-provider",mb:122.0},{name:"openstack-cloud-controller-manager",mb:116.5},{name:"openstack-cluster-api-controllers",mb:113.5},{name:"csi-driver-nfs",mb:113.0},{name:"openstack-resource-controller",mb:108.5},{name:"csi-driver-manila",mb:107.7}]},
+  {name:"IBM Cloud",kind:"infra",count:5,gb:0.57,pct:1.6,images:[{name:"ibm-vpc-block-csi-driver",mb:130.3},{name:"ibm-vpc-block-csi-driver-operator",mb:125.2},{name:"ibmcloud-machine-controllers",mb:124.2},{name:"ibmcloud-cluster-api-controllers",mb:102.1},{name:"ibm-cloud-controller-manager",mb:99.6}]},
+  {name:"PowerVS",kind:"infra",count:4,gb:0.47,pct:1.3,images:[{name:"powervs-machine-controllers",mb:130.2},{name:"powervs-block-csi-driver",mb:129.2},{name:"powervs-block-csi-driver-operator",mb:123.2},{name:"powervs-cloud-controller-manager",mb:100.6}]},
+  {name:"Nutanix",kind:"infra",count:2,gb:0.21,pct:0.6,images:[{name:"nutanix-machine-controllers",mb:121.8},{name:"nutanix-cloud-controller-manager",mb:98.4}]},
+  {name:"Bare Metal",kind:"infra",count:12,gb:2.62,pct:7.4,images:[{name:"baremetal-installer",mb:725.9},{name:"ironic-machine-os-downloader",mb:331.2},{name:"ironic",mb:279.8},{name:"baremetal-runtimecfg",mb:238.3},{name:"ironic-agent",mb:210.6},{name:"machine-image-customization-controller",mb:191.8},{name:"ironic-static-ip-manager",mb:140.7},{name:"baremetal-machine-controllers",mb:118.8},{name:"baremetal-operator",mb:124.2},{name:"baremetal-cluster-api-controllers",mb:110.4},{name:"keepalived-ipfailover",mb:103.4},{name:"cluster-baremetal-operator",mb:102.8}]},
+  {name:"KubeVirt Provider",kind:"infra",count:2,gb:0.21,pct:0.6,images:[{name:"kubevirt-csi-driver",mb:117.4},{name:"kubevirt-cloud-controller-manager",mb:98.1}]},
+  {name:"Libvirt (dev/test)",kind:"infra",count:1,gb:0.12,pct:0.3,images:[{name:"libvirt-machine-controllers",mb:127.1}]},
+  {name:"Agent-based Installer",kind:"feature",count:6,gb:1.21,pct:3.4,images:[{name:"agent-installer-api-server",mb:444.7},{name:"agent-installer-node-agent",mb:218.5},{name:"agent-installer-csr-approver",mb:213.9},{name:"agent-installer-utils",mb:148.7},{name:"agent-installer-orchestrator",mb:109.6},{name:"agent-installer-ui",mb:100.6}]},
+  {name:"Hypershift / HCP",kind:"feature",count:2,gb:0.3,pct:0.8,images:[{name:"hypershift",mb:193.1},{name:"apiserver-network-proxy",mb:111.5}]},
+  {name:"MicroShift",kind:"feature",count:3,gb:0.55,pct:1.6,images:[{name:"ovn-kubernetes-microshift",mb:245.1},{name:"multus-cni-microshift",mb:165.1},{name:"containernetworking-plugins-microshift",mb:155.8}]},
+  {name:"Advanced Networking",kind:"feature",count:4,gb:0.59,pct:1.7,images:[{name:"multus-whereabouts-ipam-cni",mb:239.9},{name:"egress-router-cni",mb:192.3},{name:"network-interface-bond-cni",mb:86.6},{name:"multus-route-override-cni",mb:84.5}]},
+  {name:"MetalLB",kind:"feature",count:1,gb:0.29,pct:0.8,images:[{name:"metallb-frr",mb:294.3}]},
+  {name:"Cloud Networking",kind:"feature",count:1,gb:0.12,pct:0.3,images:[{name:"cloud-network-config-controller",mb:122.6}]},
+  {name:"Insights (capability)",kind:"capability",count:3,gb:0.36,pct:1.0,images:[{name:"insights-runtime-extractor",mb:164.7},{name:"insights-operator",mb:124.1},{name:"insights-runtime-exporter",mb:82.5}]},
+  {name:"Samples (capability)",kind:"capability",count:1,gb:0.11,pct:0.3,images:[{name:"cluster-samples-operator",mb:115.6}]},
+  {name:"Build (capability)",kind:"capability",count:1,gb:0.18,pct:0.5,images:[{name:"docker-builder",mb:185.1}]},
+  {name:"DeploymentConfig (capability)",kind:"capability",count:1,gb:0.17,pct:0.5,images:[{name:"deployer",mb:176.2}]},
+  {name:"Tools / CLI",kind:"tools",count:6,gb:3.57,pct:10.1,images:[{name:"installer-artifacts",mb:1747.5},{name:"cli-artifacts",mb:646.6},{name:"oc-mirror",mb:466.4},{name:"tests",mb:372.5},{name:"tools",mb:243.1},{name:"must-gather",mb:182.1}]}
+];
+
+const scenarios = [
+  {name:"OCP on AWS",requiredCats:["Core Platform","AWS","Cloud Networking"],neededGb:20.24,savingsGb:15.26,savingsPct:43.0,neededImages:105,notes:"Cloud networking for egress IP mgmt"},
+  {name:"OCP on Azure",requiredCats:["Core Platform","Azure","Cloud Networking"],neededGb:20.65,savingsGb:14.85,savingsPct:41.8,neededImages:108,notes:"Cloud networking for egress IP mgmt"},
+  {name:"OCP on GCP",requiredCats:["Core Platform","GCP","Cloud Networking"],neededGb:20.04,savingsGb:15.46,savingsPct:43.6,neededImages:103,notes:"Cloud networking for egress IP mgmt"},
+  {name:"OCP on vSphere",requiredCats:["Core Platform","vSphere"],neededGb:19.86,savingsGb:15.63,savingsPct:44.0,neededImages:102,notes:"No cloud networking required"},
+  {name:"OCP on Bare Metal",requiredCats:["Core Platform","Bare Metal","MetalLB"],neededGb:22.11,savingsGb:13.38,savingsPct:37.7,neededImages:109,notes:"MetalLB for load balancing"},
+  {name:"OCP on OpenStack",requiredCats:["Core Platform","OpenStack","Cloud Networking"],neededGb:20.37,savingsGb:15.13,savingsPct:42.6,neededImages:106,notes:"Includes Manila + NFS CSI"},
+  {name:"OCP on IBM Cloud",requiredCats:["Core Platform","IBM Cloud"],neededGb:19.78,savingsGb:15.72,savingsPct:44.3,neededImages:101,notes:""},
+  {name:"OCP on Nutanix",requiredCats:["Core Platform","Nutanix"],neededGb:19.42,savingsGb:16.07,savingsPct:45.3,neededImages:98,notes:""},
+  {name:"OCP Virt on BM",requiredCats:["Core Platform","Bare Metal","MetalLB"],neededGb:22.11,savingsGb:13.38,savingsPct:37.7,neededImages:109,notes:"OCP Virt operator from OperatorHub"},
+  {name:"OCP Virt on AWS",requiredCats:["Core Platform","AWS","Cloud Networking"],neededGb:20.24,savingsGb:15.26,savingsPct:43.0,neededImages:105,notes:"OCP Virt runs on cloud infra"}
+];
+
+const kindLabel = {core:"Core Platform",infra:"Infrastructure Provider",feature:"Feature / Add-on",capability:"Optional CVO Capability",tools:"Tooling / Non-runtime"};
+const kindOrder = ["core","infra","feature","capability","tools"];
+
+let state = { selectedScenario: 0, selectedCatKind: null, expandedCards: {} };
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function isLightTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'light';
+}
+
+let donutIdCounter = 0;
+
+function renderDonutChart(data, size) {
+  size = size || 200;
+  const id = 'donut-' + (donutIdCounter++);
+  const total = data.reduce((s,d) => s+d.value, 0);
+  const cx = size/2, cy = size/2, r = size/2 - 4, ir = r * 0.55;
+  const opacity = isLightTheme() ? 0.75 : 0.85;
+  const popDist = 6;
+  let startAngle = -Math.PI/2;
+  let sliceAngles = [];
+  let paths = '';
+  data.forEach((d, i) => {
+    const sliceAngle = (d.value / total) * 2 * Math.PI;
+    const endAngle = startAngle + sliceAngle;
+    const midAngle = startAngle + sliceAngle / 2;
+    sliceAngles.push({ start: startAngle, end: endAngle, mid: midAngle });
+    const largeArc = sliceAngle > Math.PI ? 1 : 0;
+    const x1 = cx + r * Math.cos(startAngle), y1 = cy + r * Math.sin(startAngle);
+    const x2 = cx + r * Math.cos(endAngle), y2 = cy + r * Math.sin(endAngle);
+    const ix1 = cx + ir * Math.cos(endAngle), iy1 = cy + ir * Math.sin(endAngle);
+    const ix2 = cx + ir * Math.cos(startAngle), iy2 = cy + ir * Math.sin(startAngle);
+    const tx = Math.cos(midAngle) * popDist;
+    const ty = Math.sin(midAngle) * popDist;
+    paths += `<path class="donut-slice" data-chart="${id}" data-idx="${i}" data-tx="${tx.toFixed(2)}" data-ty="${ty.toFixed(2)}" d="M${x1},${y1} A${r},${r} 0 ${largeArc} 1 ${x2},${y2} L${ix1},${iy1} A${ir},${ir} 0 ${largeArc} 0 ${ix2},${iy2} Z" fill="${CHART_COLORS[i % CHART_COLORS.length]}" opacity="${opacity}" style="cursor:pointer"/>`;
+    startAngle = endAngle;
+  });
+  let legend = data.map((d, i) =>
+    `<span class="donut-legend-item" data-chart="${id}" data-idx="${i}"><span class="donut-legend-swatch" style="background:${CHART_COLORS[i % CHART_COLORS.length]}"></span>${esc(d.label)}: ${d.value}</span>`
+  ).join('');
+  return `<div class="donut-chart" id="${id}"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${paths}</svg><div class="donut-legend">${legend}</div></div>`;
+}
+
+function bindDonutHovers() {
+  document.querySelectorAll('.donut-slice').forEach(function(slice) {
+    slice.addEventListener('mouseenter', function() { highlightDonutSlice(this.dataset.chart, parseInt(this.dataset.idx)); });
+    slice.addEventListener('mouseleave', function() { clearDonutHighlight(this.dataset.chart); });
+  });
+  document.querySelectorAll('.donut-legend-item[data-chart]').forEach(function(item) {
+    item.addEventListener('mouseenter', function() { highlightDonutSlice(this.dataset.chart, parseInt(this.dataset.idx)); });
+    item.addEventListener('mouseleave', function() { clearDonutHighlight(this.dataset.chart); });
+  });
+}
+
+function highlightDonutSlice(chartId, idx) {
+  var chart = document.getElementById(chartId);
+  if (!chart) return;
+  chart.querySelectorAll('.donut-slice').forEach(function(s) {
+    var si = parseInt(s.dataset.idx);
+    if (si === idx) {
+      s.style.transform = 'translate(' + s.dataset.tx + 'px,' + s.dataset.ty + 'px)';
+      s.classList.remove('dimmed');
+    } else {
+      s.style.transform = '';
+      s.classList.add('dimmed');
+    }
+  });
+  chart.querySelectorAll('.donut-legend-item').forEach(function(item) {
+    var li = parseInt(item.dataset.idx);
+    if (li === idx) { item.classList.add('highlight'); }
+    else { item.classList.remove('highlight'); }
+  });
+}
+
+function clearDonutHighlight(chartId) {
+  var chart = document.getElementById(chartId);
+  if (!chart) return;
+  chart.querySelectorAll('.donut-slice').forEach(function(s) {
+    s.style.transform = '';
+    s.classList.remove('dimmed');
+  });
+  chart.querySelectorAll('.donut-legend-item').forEach(function(item) {
+    item.classList.remove('highlight');
+  });
+}
+
+let barChartIdCounter = 0;
+
+function renderStackedBarChart(cats, series, height) {
+  height = height || 280;
+  const chartId = 'barchart-' + (barChartIdCounter++);
+  const n = cats.length;
+  const maxVal = Math.max(...cats.map((_, i) => series.reduce((s, sr) => s + sr.data[i], 0)));
+  const padL = 50, padR = 20, padT = 10, padB = 60;
+  const chartW = 1150;
+  const plotW = chartW - padL - padR, plotH = height - padT - padB;
+  const barW = Math.min(60, plotW / n * 0.5);
+  const gap = plotW / n;
+  const light = isLightTheme();
+
+  const toneColors = light
+    ? { info: '#0066b8', success: '#1b8a5a', warning: '#9d6b1b', danger: '#c72e2e' }
+    : { info: '#569cd6', success: '#4ec9b0', warning: '#d7ba7d', danger: '#f14c4c' };
+  const barTextFill = '#fff';
+  const axisTextFill = light ? '#888' : '#666';
+  const labelTextFill = light ? '#555' : '#999';
+  const gridStroke = light ? '#e0e0e0' : '#333';
+
+  let bars = '';
+  cats.forEach((cat, i) => {
+    const x = padL + i * gap + (gap - barW) / 2;
+    const hzoneX = padL + i * gap;
+    let yOff = 0;
+    let seriesJson = JSON.stringify(series.map(sr => ({ name: sr.name, value: sr.data[i], tone: sr.tone })));
+    bars += `<g class="bar-group" data-chart="${chartId}" data-idx="${i}">`;
+    series.forEach((sr, si) => {
+      const val = sr.data[i];
+      const barH = (val / maxVal) * plotH;
+      const y = padT + plotH - yOff - barH;
+      const color = sr.tone ? toneColors[sr.tone] : CHART_COLORS[si];
+      bars += `<rect x="${x}" y="${y}" width="${barW}" height="${barH}" fill="${color}" opacity="0.8" rx="2"/>`;
+      if (barH > 14) {
+        bars += `<text x="${x + barW/2}" y="${y + barH/2 + 4}" text-anchor="middle" fill="${barTextFill}" font-size="9" font-family="var(--font-family)" pointer-events="none">${val.toFixed(1)}</text>`;
+      }
+      yOff += barH;
+    });
+    bars += `<rect class="bar-hover-zone" x="${hzoneX}" y="${padT}" width="${gap}" height="${plotH}" data-cat="${esc(cat)}" data-series='${seriesJson.replace(/'/g,"&#39;")}'/>`;
+    const labelX = padL + i * gap + gap / 2;
+    const parts = cat.split(' ');
+    parts.forEach((p, pi) => {
+      bars += `<text x="${labelX}" y="${padT + plotH + 14 + pi * 12}" text-anchor="middle" fill="${labelTextFill}" font-size="10" font-family="var(--font-family)" pointer-events="none">${esc(p)}</text>`;
+    });
+    bars += '</g>';
+  });
+
+  let yAxis = '';
+  const ticks = 5;
+  for (let t = 0; t <= ticks; t++) {
+    const val = (maxVal / ticks) * t;
+    const y = padT + plotH - (val / maxVal) * plotH;
+    yAxis += `<line x1="${padL}" y1="${y}" x2="${padL + plotW}" y2="${y}" stroke="${gridStroke}" stroke-width="0.5"/>`;
+    yAxis += `<text x="${padL - 6}" y="${y + 3}" text-anchor="end" fill="${axisTextFill}" font-size="10" font-family="var(--font-family)">${val.toFixed(0)}</text>`;
+  }
+
+  let legend = series.map((sr, si) => {
+    const color = sr.tone ? toneColors[sr.tone] : CHART_COLORS[si];
+    return `<span class="bar-chart-legend-item"><span class="bar-chart-legend-swatch" style="background:${color}"></span>${esc(sr.name)}</span>`;
+  }).join('');
+
+  return `<div class="bar-chart-wrapper" id="${chartId}" style="position:relative"><svg width="100%" viewBox="0 0 ${chartW} ${height}" preserveAspectRatio="xMidYMid meet">${yAxis}${bars}</svg><div class="bar-chart-legend">${legend}</div><div class="chart-tooltip" id="${chartId}-tip"></div></div>`;
+}
+
+function bindBarChartHovers() {
+  document.querySelectorAll('.bar-hover-zone').forEach(function(zone) {
+    zone.addEventListener('mouseenter', function(e) {
+      var g = this.closest('.bar-group');
+      var chartId = g.dataset.chart;
+      var idx = parseInt(g.dataset.idx);
+      var chart = document.getElementById(chartId);
+      chart.querySelectorAll('.bar-group').forEach(function(bg) {
+        if (parseInt(bg.dataset.idx) !== idx) bg.classList.add('dimmed');
+        else bg.classList.remove('dimmed');
+      });
+      var cat = this.dataset.cat;
+      var seriesData = JSON.parse(this.dataset.series);
+      var light = isLightTheme();
+      var toneColors = light
+        ? { info: '#0066b8', success: '#1b8a5a', warning: '#9d6b1b', danger: '#c72e2e' }
+        : { info: '#569cd6', success: '#4ec9b0', warning: '#d7ba7d', danger: '#f14c4c' };
+      var total = seriesData.reduce(function(s, d) { return s + d.value; }, 0);
+      var tipHtml = '<div class="chart-tooltip-label">' + esc(cat) + '</div>';
+      seriesData.forEach(function(sd) {
+        var color = sd.tone ? toneColors[sd.tone] : '#999';
+        tipHtml += '<div class="chart-tooltip-row"><span class="chart-tooltip-swatch" style="background:' + color + '"></span>' + esc(sd.name) + ': ' + sd.value.toFixed(2) + ' GiB</div>';
+      });
+      tipHtml += '<div class="chart-tooltip-row" style="border-top:1px solid var(--stroke-secondary);margin-top:3px;padding-top:3px;font-weight:600">Total: ' + total.toFixed(2) + ' GiB</div>';
+      var tip = document.getElementById(chartId + '-tip');
+      tip.innerHTML = tipHtml;
+      tip.classList.add('visible');
+    });
+    zone.addEventListener('mousemove', function(e) {
+      var g = this.closest('.bar-group');
+      var chartId = g.dataset.chart;
+      var wrapper = document.getElementById(chartId);
+      var rect = wrapper.getBoundingClientRect();
+      var tip = document.getElementById(chartId + '-tip');
+      var tx = e.clientX - rect.left + 12;
+      var ty = e.clientY - rect.top - 10;
+      if (tx + tip.offsetWidth > rect.width - 10) tx = e.clientX - rect.left - tip.offsetWidth - 12;
+      tip.style.left = tx + 'px';
+      tip.style.top = ty + 'px';
+    });
+    zone.addEventListener('mouseleave', function() {
+      var g = this.closest('.bar-group');
+      var chartId = g.dataset.chart;
+      var chart = document.getElementById(chartId);
+      chart.querySelectorAll('.bar-group').forEach(function(bg) { bg.classList.remove('dimmed'); });
+      document.getElementById(chartId + '-tip').classList.remove('visible');
+    });
+  });
+}
+
+function renderTable(headers, rows, opts) {
+  opts = opts || {};
+  const aligns = opts.columnAlign || [];
+  const rowTones = opts.rowTone || [];
+  const striped = opts.striped;
+  let cls = 'table' + (striped ? ' striped' : '');
+  let html = `<div class="table-wrapper"><table class="${cls}"><thead><tr>`;
+  headers.forEach((h, i) => {
+    const a = aligns[i] === 'right' ? ' class="align-right"' : aligns[i] === 'center' ? ' class="align-center"' : '';
+    html += `<th${a}>${esc(String(h))}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+  rows.forEach((row, ri) => {
+    const tone = rowTones[ri];
+    const trCls = tone ? ` class="tone-${tone}"` : '';
+    html += `<tr${trCls}>`;
+    row.forEach((cell, ci) => {
+      const a = aligns[ci] === 'right' ? ' class="align-right"' : aligns[ci] === 'center' ? ' class="align-center"' : '';
+      html += `<td${a}>${esc(String(cell))}</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table></div>';
+  return html;
+}
+
+function renderStat(value, label, tone) {
+  const cls = tone ? ` ${tone}` : '';
+  return `<div class="stat"><div class="stat-value${cls}">${esc(value)}</div><div class="stat-label">${esc(label)}</div></div>`;
+}
+
+function renderCallout(tone, title, body) {
+  return `<div class="callout ${tone}"><div class="callout-title">${esc(title)}</div><div>${body}</div></div>`;
+}
+
+function renderPill(label, active, opts) {
+  opts = opts || {};
+  let cls = 'pill';
+  if (active) cls += ' active';
+  if (opts.tone === 'success') cls += ' success';
+  if (opts.small) cls += ' pill-sm';
+  const onclick = opts.onclick ? ` onclick="${opts.onclick}"` : '';
+  return `<span class="${cls}"${onclick}>${esc(label)}</span>`;
+}
+
+function renderCard(headerText, trailing, bodyHtml, opts) {
+  opts = opts || {};
+  const id = opts.id || '';
+  const collapsible = opts.collapsible;
+  const expanded = collapsible ? (state.expandedCards[id] || false) : true;
+  const chevron = collapsible ? `<span class="chevron${expanded ? ' open' : ''}">&#9654;</span>` : '';
+  const headerCls = collapsible ? ' collapsible' : '';
+  const onclick = collapsible ? ` onclick="toggleCard('${id}')"` : '';
+  const bodyCls = expanded ? '' : ' collapsed';
+  const trailingHtml = trailing ? `<span class="trailing">${trailing}</span>` : '';
+  return `<div class="card"><div class="card-header${headerCls}"${onclick}><span>${chevron}${esc(headerText)}</span>${trailingHtml}</div><div class="card-body${bodyCls}">${bodyHtml}</div></div>`;
+}
+
+function toggleCard(id) {
+  state.expandedCards[id] = !state.expandedCards[id];
+  render();
+}
+
+function selectScenario(i) {
+  state.selectedScenario = i;
+  render();
+}
+
+function selectCatKind(k) {
+  state.selectedCatKind = k;
+  render();
+}
+
+function render() {
+  const infraCats = categories.filter(c => c.kind === 'infra');
+  const totalInfraGb = infraCats.reduce((s, c) => s + c.gb, 0);
+  const totalInfraImages = infraCats.reduce((s, c) => s + c.count, 0);
+  const scenario = scenarios[state.selectedScenario];
+  const filteredCats = state.selectedCatKind ? categories.filter(c => c.kind === state.selectedCatKind) : categories;
+
+  let html = '';
+
+  // Title
+  html += '<h1>OCP 4.21.16 Core Payload Image Use-Case Analysis</h1>';
+  html += '<p class="text-secondary text-small">Analysis of ' + TOTAL_IMAGES + ' images in the x86_64 release payload (' + TOTAL_GB + ' GiB compressed). Sizes from 4.21.6 inventory (delta to 4.21.16 is negligible). Source: oc adm release info + per-image manifest inspection.</p>';
+
+  // Stats
+  html += '<div class="grid-4">';
+  html += renderStat(String(TOTAL_IMAGES), 'Total Images');
+  html += renderStat(TOTAL_GB + ' GiB', 'Total Compressed');
+  html += renderStat(String(totalInfraImages), 'Infra-Specific Images', 'warning');
+  html += renderStat(totalInfraGb.toFixed(1) + ' GiB', 'Infra-Specific Size', 'warning');
+  html += '</div>';
+
+  // Key finding callout
+  html += renderCallout('info', 'Key Finding', 'Only 96 of 191 images (54%) are truly core platform. The remaining 95 images (46% of count, ~16 GiB / 46% of size) are specific to infrastructure providers, optional features, or tooling. A use-case-aware mirroring policy could save 38\u201345% of mirror storage depending on the target platform.');
+
+  html += '<div class="divider"></div>';
+
+  // Payload Composition
+  html += '<h2>Payload Composition</h2>';
+  html += '<div class="grid-2">';
+
+  // Pie by count
+  html += '<div class="stack-sm"><h3>By Image Count</h3>';
+  const countData = kindOrder.map(k => ({
+    label: kindLabel[k],
+    value: categories.filter(c => c.kind === k).reduce((s, c) => s + c.count, 0)
+  }));
+  html += renderDonutChart(countData, 200);
+  html += '</div>';
+
+  // Pie by size
+  html += '<div class="stack-sm"><h3>By Compressed Size (GiB)</h3>';
+  const sizeData = kindOrder.map(k => ({
+    label: kindLabel[k],
+    value: Math.round(categories.filter(c => c.kind === k).reduce((s, c) => s + c.gb, 0) * 100) / 100
+  }));
+  html += renderDonutChart(sizeData, 200);
+  html += '</div>';
+  html += '</div>';
+
+  html += '<div class="divider"></div>';
+
+  // Per-Scenario Mirror Savings
+  html += '<h2>Per-Scenario Mirror Savings</h2>';
+  html += '<p class="text-secondary text-small">Each scenario mirrors only Core Platform + the required infrastructure provider images. All other provider images, optional capabilities, MicroShift, agent installer, Hypershift, and tooling images are excluded.</p>';
+
+  html += renderStackedBarChart(
+    scenarios.map(s => s.name),
+    [
+      { name: 'Required (GiB)', data: scenarios.map(s => s.neededGb), tone: 'info' },
+      { name: 'Saveable (GiB)', data: scenarios.map(s => s.savingsGb), tone: 'success' }
+    ],
+    280
+  );
+
+  // Scenario pills
+  html += '<div class="row">';
+  scenarios.forEach((s, i) => {
+    html += renderPill(s.name, i === state.selectedScenario, { onclick: `selectScenario(${i})` });
+  });
+  html += '</div>';
+
+  // Selected scenario card
+  const nonCoreForScenario = categories.filter(c => c.kind !== 'core');
+  const scenarioRows = nonCoreForScenario.map(c => {
+    const needed = scenario.requiredCats.includes(c.name);
+    return [c.name, needed ? 'REQUIRED' : 'Not needed', String(c.count), c.gb.toFixed(2) + ' GiB'];
+  });
+  const scenarioTones = nonCoreForScenario.map(c => scenario.requiredCats.includes(c.name) ? 'info' : undefined);
+  let scenarioBody = '<div class="grid-3">';
+  scenarioBody += renderStat(scenario.neededGb + ' GiB', 'Required to Mirror');
+  scenarioBody += renderStat(scenario.savingsGb + ' GiB', 'Potential Savings', 'success');
+  scenarioBody += renderStat(scenario.neededImages + ' / ' + TOTAL_IMAGES, 'Images Needed');
+  scenarioBody += '</div>';
+  scenarioBody += renderTable(['Category', 'Status', 'Images', 'Size'], scenarioRows, { columnAlign: ['left', 'left', 'right', 'right'], rowTone: scenarioTones, striped: true });
+  if (scenario.notes) {
+    scenarioBody += '<p class="text-secondary text-small text-italic">Note: ' + esc(scenario.notes) + '</p>';
+  }
+  html += renderCard(
+    scenario.name + ' \u2014 Detailed Breakdown',
+    renderPill(scenario.savingsPct + '% savings', true, { tone: 'success', small: true }),
+    scenarioBody
+  );
+
+  html += '<div class="divider"></div>';
+
+  // All Image Categories
+  html += '<h2>All Image Categories</h2>';
+  html += '<div class="row">';
+  html += renderPill('All', state.selectedCatKind === null, { onclick: "selectCatKind(null)" });
+  kindOrder.forEach(k => {
+    html += renderPill(kindLabel[k], state.selectedCatKind === k, { onclick: `selectCatKind('${k}')` });
+  });
+  html += '</div>';
+
+  html += renderTable(
+    ['Category', 'Type', 'Images', 'Compressed', '% of Payload'],
+    filteredCats.map(c => [c.name, kindLabel[c.kind], String(c.count), c.gb.toFixed(2) + ' GiB', c.pct + '%']),
+    { columnAlign: ['left', 'left', 'right', 'right', 'right'], striped: true }
+  );
+
+  html += '<div class="divider"></div>';
+
+  // Scenario vs Category Matrix
+  html += '<h2>Scenario vs. Category Matrix</h2>';
+  html += '<p class="text-secondary text-small">Shows which non-core categories are needed per deployment scenario. Core Platform (96 images, 19.21 GiB) is always required.</p>';
+
+  const matrixHeaders = ['Category', ...scenarios.map(s => s.name)];
+  const matrixRows = categories.filter(c => c.kind !== 'core').map(c => [
+    c.name + ' (' + c.gb.toFixed(2) + ' GiB)',
+    ...scenarios.map(s => s.requiredCats.includes(c.name) ? 'REQ' : '\u2014')
+  ]);
+  html += renderTable(matrixHeaders, matrixRows, {
+    columnAlign: ['left', ...scenarios.map(() => 'center')],
+    striped: true
+  });
+
+  html += '<div class="divider"></div>';
+
+  // Image Details per Category
+  html += '<h2>Image Details per Category</h2>';
+  html += '<p class="text-secondary text-small">Expand each category to see individual images and their compressed sizes.</p>';
+
+  categories.filter(c => c.kind !== 'core').forEach(cat => {
+    const tbl = renderTable(
+      ['Image', 'Compressed Size'],
+      cat.images.map(img => [img.name, img.mb.toFixed(1) + ' MiB']),
+      { columnAlign: ['left', 'right'] }
+    );
+    html += renderCard(
+      cat.name,
+      cat.count + ' images | ' + cat.gb.toFixed(2) + ' GiB',
+      tbl,
+      { id: 'cat-' + cat.name.replace(/[^a-zA-Z0-9]/g, '_'), collapsible: true }
+    );
+  });
+
+  // Core platform card
+  const coreImages = [...categories.find(c => c.kind === 'core').images].sort((a, b) => b.mb - a.mb);
+  const coreTbl = '<p class="text-secondary text-small">These images are required for every OCP deployment regardless of infrastructure provider. Includes Kubernetes control plane, etcd, OpenShift operators, networking (OVN, Multus), monitoring (Prometheus stack), OLM, CSI common infrastructure, RHCOS, authentication, and console.</p>' +
+    renderTable(
+      ['Image', 'Compressed Size'],
+      coreImages.map(img => [img.name, img.mb.toFixed(1) + ' MiB']),
+      { columnAlign: ['left', 'right'], striped: true }
+    );
+  html += renderCard(
+    'Core Platform (always required)',
+    '96 images | 19.21 GiB',
+    coreTbl,
+    { id: 'cat-core', collapsible: true }
+  );
+
+  html += '<div class="divider"></div>';
+
+  // Notes and Caveats
+  html += '<h2>Notes and Caveats</h2>';
+  html += renderCallout('warning', 'CVO Platform Filtering', 'The Cluster Version Operator already filters which manifests it deploys based on the detected PlatformType. Provider-specific operators are not activated on non-matching platforms. However, the release payload reference image still contains ALL images, forcing disconnected mirror operations to copy everything.');
+  html += renderCallout('warning', 'OpenShift Virtualization', 'OCP Virtualization (KubeVirt/CNV) is an operator installed from OperatorHub, not part of the core release payload. The KubeVirt Provider images in the payload are for running OCP nested inside OCP Virtualization VMs (HyperShift on OCP Virt), not for running VMs on OCP. OCP Virt scenarios have the same core payload requirements as their underlying infrastructure.');
+  html += renderCallout('info', 'Layer Sharing', 'Compressed sizes are per-manifest totals. Actual disk savings from skipping images may be somewhat less due to shared base layers between images (most OCP images share a common RHEL UBI base). The unique layer footprint for 4.21.6 was ~21 GiB vs ~35 GiB summed manifest. Infrastructure-specific images tend to NOT share layers with each other, so savings from skipping providers are close to the nominal values.');
+  html += renderCallout('info', 'Optional CVO Capabilities', 'Several image groups correspond to CVO capabilities that can already be disabled: Insights, openshift-samples, Build, DeploymentConfig, baremetal, Console, ImageRegistry, MachineAPI, CloudCredential, CSISnapshot, NodeTuning, OLM, Ingress, CloudControllerManager. While the CVO skips deploying disabled capabilities, the images remain in the payload and must be mirrored.');
+  html += '<p class="text-secondary text-small">Data source: OCP 4.21.16 release payload (quay.io/openshift-release-dev/ocp-release:4.21.16-x86_64). Image sizes from 4.21.6 manifest inspection inventory. Image categorization via OpenShift source code analysis (DeepWiki, GitHub openshift org, OCP 4.21 docs).</p>';
+
+  donutIdCounter = 0;
+  barChartIdCounter = 0;
+  document.getElementById('app').innerHTML = html;
+  bindDonutHovers();
+  bindBarChartHovers();
+}
+
+render();
+</script>
+</body>
+</html>
